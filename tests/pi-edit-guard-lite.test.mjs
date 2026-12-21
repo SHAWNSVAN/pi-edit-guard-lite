@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+import plugin from "../extensions/pi-edit-guard-lite.ts";
+
+function setup() {
+	let handler;
+	plugin({ on(name, fn) { if (name === "tool_result") handler = fn; } });
+	return handler;
+}
+
+function editEvent(cwd, input, { isError = true, text = "original edit error" } = {}) {
+	return {
+		type: "tool_result",
+		toolName: "edit",
+		toolCallId: "call-1",
+		input,
+		content: [{ type: "text", text }],
+		isError,
+	};
+}
+
+test("reports already applied and preserves original error", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	writeFileSync(join(cwd, "file.txt"), "alpha\nbeta\n");
+	const handler = setup();
+	const input = { path: "file.txt", edits: [{ oldText: "alpha\ngamma", newText: "beta" }] };
+	const originalInput = structuredClone(input);
+	const out = handler(editEvent(cwd, input), { cwd });
+
+	assert.equal(out.isError, true);
+	assert.equal(out.content.length, 2);
+	assert.deepEqual(out.content[0], { type: "text", text: "original edit error" });
+	assert.match(out.content[1].text, /already applied/i);
+	assert.doesNotMatch(out.content[1].text, /closest candidate/i);
+	assert.deepEqual(input, originalInput);
+});
+
+test("reports closest candidate per edit and no match when nothing is close", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	writeFileSync(join(cwd, "file.txt"), "first line\nconst value = 42;\nlast line\n");
+	const handler = setup();
+	const out = handler(editEvent(cwd, {
+		path: "file.txt",
+		edits: [
+			{ oldText: "const value = 43;", newText: "const value = 44;" },
+			{ oldText: "completely unrelated zzz", newText: "whatever" },
+		],
+	}), { cwd });
+
+	const block = out.content[1].text;
+	assert.match(block, /edits\[0\]: closest candidate at line 2: const value = 42;/);
+	assert.match(block, /edits\[1\]: no match/);
+});
+
+test("reports missing file with resolved path", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	const handler = setup();
+	const out = handler(editEvent(cwd, {
+		path: "missing/nope.txt",
+		edits: [{ oldText: "a", newText: "b" }],
+	}), { cwd });
+
+	const expected = resolve(cwd, "missing/nope.txt");
+	assert.match(out.content[1].text, /Missing file/);
+	assert.ok(out.content[1].text.includes(expected));
+});
+
+test("leaves non-error edit results unchanged", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	writeFileSync(join(cwd, "file.txt"), "hello\n");
+	const handler = setup();
+	const out = handler(editEvent(cwd, {
+		path: "file.txt",
+		edits: [{ oldText: "hello", newText: "hello" }],
+	}, { isError: false, text: "Successfully replaced 1 block(s) in file.txt." }), { cwd });
+
+	assert.equal(out, undefined);
+});

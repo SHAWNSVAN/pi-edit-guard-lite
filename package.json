@@ -1,0 +1,18 @@
+{
+  "name": "@shawn-svan/pi-edit-guard-lite",
+  "version": "0.1.0",
+  "description": "Diagnostic-only edit failure helper for Pi.",
+  "license": "MIT",
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./extensions/pi-edit-guard-lite.ts"
+    ]
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=0.87.1"
+  }
+}
