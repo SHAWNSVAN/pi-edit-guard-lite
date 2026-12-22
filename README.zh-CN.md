@@ -67,7 +67,9 @@ edits[0]: closest candidate at line 12: const value = 42;
 
 ## 上游与 fork 改动
 
-本扩展为独立实现，没有上游仓库，其行为直接在本仓库维护。
+本扩展为独立实现，没有上游仓库，其行为直接在本仓库维护。失败诊断的思路参考了
+[`pi-edit-guard`](https://github.com/k0valik/pi-edit-guard)（MIT）；与该项目的
+做法不同，本扩展不替换 Pi 的 `edit` 工具，也不保存撤销历史。
 
 ## 开发
 

@@ -77,7 +77,10 @@ independently. Successful edits are untouched.
 ## Upstream and fork changes
 
 This extension is standalone and has no upstream repository. Its behavior is
-maintained directly in this repository.
+maintained directly in this repository. The failure-diagnostic idea references
+[`pi-edit-guard`](https://github.com/k0valik/pi-edit-guard) (MIT); unlike that
+project, this extension does not override Pi's `edit` tool or store undo
+history.
 
 ## Development
 
