@@ -1,9 +1,30 @@
 {
   "name": "@shawn-svan/pi-edit-guard-lite",
   "version": "0.1.0",
-  "description": "Diagnostic-only edit failure helper for Pi.",
+  "description": "Diagnose Pi edit tool failures with already-applied and closest-line hints. Diagnostic-only, read-only.",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi",
+    "edit",
+    "diagnostics"
+  ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SHAWNSVAN/pi-edit-guard-lite.git"
+  },
+  "homepage": "https://github.com/SHAWNSVAN/pi-edit-guard-lite#readme",
+  "bugs": {
+    "url": "https://github.com/SHAWNSVAN/pi-edit-guard-lite/issues"
+  },
   "type": "module",
+  "files": [
+    "extensions",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
   "pi": {
     "extensions": [
       "./extensions/pi-edit-guard-lite.ts"
@@ -14,5 +35,8 @@
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=0.87.1"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
