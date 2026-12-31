@@ -69,6 +69,59 @@ test("reports missing file with resolved path", () => {
 	assert.ok(out.content[1].text.includes(expected));
 });
 
+test("leaves native single-edit no-change error unchanged", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	writeFileSync(join(cwd, "file.txt"), "hello\n");
+	const handler = setup();
+	const text =
+		"No changes made to file.txt. The replacement produced identical content. This might indicate an issue with special characters or the text not existing as expected.";
+	const event = editEvent(cwd, {
+		path: "file.txt",
+		edits: [{ oldText: "hello", newText: "hello" }],
+	}, { text });
+
+	const out = handler(event, { cwd });
+
+	assert.equal(out, undefined);
+	assert.deepEqual(event.content, [{ type: "text", text }]);
+});
+
+test("leaves native multi-edit no-change error unchanged", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	writeFileSync(join(cwd, "file.txt"), "beta\ngamma\n");
+	const handler = setup();
+	const text = "No changes made to file.txt. The replacements produced identical content.";
+	const event = editEvent(cwd, {
+		path: "file.txt",
+		edits: [
+			{ oldText: "missing old", newText: "beta" },
+			{ oldText: "missing old 2", newText: "gamma" },
+		],
+	}, { text });
+
+	const out = handler(event, { cwd });
+
+	assert.equal(out, undefined);
+	assert.deepEqual(event.content, [{ type: "text", text }]);
+});
+
+test("keeps diagnostics for native match failure", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	writeFileSync(join(cwd, "file.txt"), "first line\nconst value = 42;\nlast line\n");
+	const handler = setup();
+	const text =
+		"Could not find the exact text in file.txt. The old text must match exactly including all whitespace and newlines.";
+	const out = handler(editEvent(cwd, {
+		path: "file.txt",
+		edits: [{ oldText: "const value = 43;", newText: "const value = 44;" }],
+	}, { text }), { cwd });
+
+	assert.equal(out.isError, true);
+	assert.equal(out.content.length, 2);
+	assert.deepEqual(out.content[0], { type: "text", text });
+	assert.match(out.content[1].text, /edits\[0\]: closest candidate at line 2: const value = 42;/);
+});
+
 test("leaves non-error edit results unchanged", () => {
 	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
 	writeFileSync(join(cwd, "file.txt"), "hello\n");

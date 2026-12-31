@@ -4,10 +4,23 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const MIN_SCORE = 0.5;
 const SNIPPET_MAX = 80;
+const NO_CHANGE_ERROR_PATTERN =
+	/^No changes made to .+\. The (?:replacement produced identical content\. This might indicate an issue with special characters or the text not existing as expected\.|replacements produced identical content\.)$/s;
 
 interface EditSpec {
 	oldText?: unknown;
 	newText?: unknown;
+}
+
+function isNoChangeError(content: unknown[]): boolean {
+	return content.some(
+		(part) =>
+			typeof part === "object" &&
+			part !== null &&
+			(part as { type?: unknown }).type === "text" &&
+			typeof (part as { text?: unknown }).text === "string" &&
+			NO_CHANGE_ERROR_PATTERN.test((part as { text: string }).text),
+	);
 }
 
 function levenshtein(a: string, b: string): number {
@@ -83,6 +96,7 @@ function diagnose(resolvedPath: string, edits: EditSpec[]): string[] {
 export default function piEditGuardLite(pi: ExtensionAPI): void {
 	pi.on("tool_result", (event, ctx) => {
 		if (event.toolName !== "edit" || !event.isError) return;
+		if (isNoChangeError(event.content)) return;
 		const input = event.input as { path?: unknown; edits?: unknown };
 		if (typeof input?.path !== "string" || !Array.isArray(input.edits)) return;
 		const resolvedPath = resolve(ctx?.cwd || process.cwd(), input.path);
