@@ -1,6 +1,6 @@
 {
   "name": "@shawn-svan/pi-edit-guard-lite",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Diagnose Pi edit tool failures with closest-line hints. Diagnostic-only, read-only.",
   "keywords": [
     "pi-package",
