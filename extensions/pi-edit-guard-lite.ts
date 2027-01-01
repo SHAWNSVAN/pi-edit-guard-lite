@@ -4,6 +4,9 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const MIN_SCORE = 0.5;
 const SNIPPET_MAX = 80;
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const MAX_LINES = 5000;
+const MAX_COMPARE_CHARS = 200;
 const NO_CHANGE_ERROR_PATTERN =
 	/^No changes made to .+\. The (?:replacement produced identical content\. This might indicate an issue with special characters or the text not existing as expected\.|replacements produced identical content\.)$/s;
 
@@ -22,25 +25,34 @@ function isNoChangeError(content: unknown[]): boolean {
 	);
 }
 
-function levenshtein(a: string, b: string): number {
+function boundedLevenshtein(a: string, b: string, maxDistance: number): number {
 	if (a === b) return 0;
+	if (Math.abs(a.length - b.length) > maxDistance) return maxDistance + 1;
 	if (a.length === 0) return b.length;
 	if (b.length === 0) return a.length;
-	let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+	let prev = new Int32Array(b.length + 1);
+	let curr = new Int32Array(b.length + 1);
+	for (let j = 0; j <= b.length; j++) prev[j] = j;
 	for (let i = 1; i <= a.length; i++) {
-		const curr = [i];
+		curr[0] = i;
+		let rowMin = i;
+		const ai = a.charCodeAt(i - 1);
 		for (let j = 1; j <= b.length; j++) {
-			const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
-			curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+			const cost = ai === b.charCodeAt(j - 1) ? 0 : 1;
+			let value = prev[j] + 1;
+			const insertion = curr[j - 1] + 1;
+			if (insertion < value) value = insertion;
+			const substitution = prev[j - 1] + cost;
+			if (substitution < value) value = substitution;
+			curr[j] = value;
+			if (value < rowMin) rowMin = value;
 		}
+		if (rowMin > maxDistance) return maxDistance + 1;
+		const swap = prev;
 		prev = curr;
+		curr = swap;
 	}
 	return prev[b.length];
-}
-
-function similarity(a: string, b: string): number {
-	const max = Math.max(a.length, b.length);
-	return max === 0 ? 1 : 1 - levenshtein(a, b) / max;
 }
 
 function firstNonEmptyLine(text: string): string | null {
@@ -50,12 +62,24 @@ function firstNonEmptyLine(text: string): string | null {
 	return null;
 }
 
+function clip(text: string): string {
+	return text.length > MAX_COMPARE_CHARS ? text.slice(0, MAX_COMPARE_CHARS) : text;
+}
+
 function closestCandidate(lines: string[], needle: string): { line: number; snippet: string } | null {
+	const needleCmp = clip(needle);
 	let best: { line: number; snippet: string; score: number } | null = null;
-	for (let i = 0; i < lines.length; i++) {
+	const limit = Math.min(lines.length, MAX_LINES);
+	for (let i = 0; i < limit; i++) {
 		const trimmed = lines[i].trim();
 		if (trimmed === "") continue;
-		const score = similarity(needle, trimmed);
+		const candidateCmp = clip(trimmed);
+		const maxLen = Math.max(needleCmp.length, candidateCmp.length);
+		if (maxLen === 0) continue;
+		const maxDistance = Math.floor(maxLen / 2);
+		const distance = boundedLevenshtein(needleCmp, candidateCmp, maxDistance);
+		if (distance > maxDistance) continue;
+		const score = 1 - distance / maxLen;
 		if (!best || score > best.score) {
 			best = { line: i + 1, snippet: trimmed.slice(0, SNIPPET_MAX), score };
 		}
@@ -73,7 +97,7 @@ function diagnose(resolvedPath: string, edits: EditSpec[]): string[] {
 		}
 		return [];
 	}
-	if (!stats.isFile()) return [];
+	if (!stats.isFile() || stats.size > MAX_FILE_BYTES) return [];
 	let content: string;
 	try {
 		content = readFileSync(resolvedPath, "utf8");

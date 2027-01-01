@@ -158,6 +158,80 @@ test("keeps diagnostics for native match failure", () => {
 	assert.match(out.content[1].text, /edits\[0\]: closest candidate at line 2: const value = 42;/);
 });
 
+test("locates candidate in a large regular file within budget", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	const lines = Array.from({ length: 3999 }, (_, i) => `filler line ${i + 1}`);
+	lines.push("const target = 42;");
+	writeFileSync(join(cwd, "large.txt"), lines.join("\n") + "\n");
+	const handler = setup();
+	const out = handler(editEvent(cwd, {
+		path: "large.txt",
+		edits: [{ oldText: "const target = 43;", newText: "const target = 44;" }],
+	}), { cwd });
+
+	assert.match(out.content[1].text, /edits\[0\]: closest candidate at line 4000: const target = 42;/);
+});
+
+test("compares only the first 200 characters of long lines", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	const prefix = "a".repeat(200);
+	writeFileSync(join(cwd, "long.txt"), `${prefix}OLD\n`);
+	const handler = setup();
+	const out = handler(editEvent(cwd, {
+		path: "long.txt",
+		edits: [{ oldText: `${prefix}NEW`, newText: "replacement" }],
+	}), { cwd });
+
+	assert.match(out.content[1].text, /edits\[0\]: closest candidate at line 1:/);
+});
+
+test("rejects clipped lines beyond the distance budget", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	writeFileSync(join(cwd, "distant.txt"), `${"a".repeat(200)}\n`);
+	const handler = setup();
+	const out = handler(editEvent(cwd, {
+		path: "distant.txt",
+		edits: [{ oldText: "b".repeat(200), newText: "replacement" }],
+	}), { cwd });
+
+	assert.match(out.content[1].text, /edits\[0\]: no match/);
+});
+
+test("scans only the first 5000 lines", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	const lines = Array.from({ length: 5002 }, () => "");
+	lines[4999] = "let edge = 42;";
+	lines[5000] = "completely unrelated zzy";
+	writeFileSync(join(cwd, "edge.txt"), lines.join("\n") + "\n");
+	const handler = setup();
+	const out = handler(editEvent(cwd, {
+		path: "edge.txt",
+		edits: [
+			{ oldText: "let edge = 43;", newText: "let edge = 44;" },
+			{ oldText: "completely unrelated zzz", newText: "whatever" },
+		],
+	}), { cwd });
+
+	const block = out.content[1].text;
+	assert.match(block, /edits\[0\]: closest candidate at line 5000: let edge = 42;/);
+	assert.match(block, /edits\[1\]: no match/);
+});
+
+test("skips files larger than 4 MiB and preserves native error", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	writeFileSync(join(cwd, "huge.txt"), Buffer.alloc(4 * 1024 * 1024 + 1, 97));
+	const handler = setup();
+	const event = editEvent(cwd, {
+		path: "huge.txt",
+		edits: [{ oldText: "a".repeat(10), newText: "b" }],
+	}, { text: "original edit error" });
+
+	const out = handler(event, { cwd });
+
+	assert.equal(out, undefined);
+	assert.deepEqual(event.content, [{ type: "text", text: "original edit error" }]);
+});
+
 test("leaves non-error edit results unchanged", () => {
 	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
 	writeFileSync(join(cwd, "file.txt"), "hello\n");

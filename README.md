@@ -20,6 +20,9 @@ It keeps Pi's native `edit` tool, never changes files, and never retries.
   reports the missing path.
 - **Regular files only.** Directories, FIFOs, and unreadable paths are skipped
   without changing the native error.
+- **Diagnostic limits.** It inspects regular files up to 4 MiB, scans at most
+  the first 5000 lines, and compares the first 200 characters of each line.
+  Files over the size limit leave the native error unchanged.
 - **No side effects.** No configuration, network requests, child processes, or
   persistent state. Successful `edit` results are returned unchanged.
 
