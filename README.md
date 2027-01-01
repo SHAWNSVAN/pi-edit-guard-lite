@@ -21,6 +21,8 @@ It keeps Pi's native `edit` tool, never changes files, and never retries.
   it reports no match.
 - **Missing-file diagnostics.** When the resolved target does not exist, it
   reports the missing path.
+- **Regular files only.** Directories, FIFOs, and unreadable paths are skipped
+  without changing the native error.
 - **No side effects.** No configuration, network requests, child processes, or
   persistent state. Successful `edit` results are returned unchanged.
 

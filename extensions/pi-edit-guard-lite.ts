@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -65,8 +65,22 @@ function closestCandidate(lines: string[], needle: string): { line: number; snip
 }
 
 function diagnose(resolvedPath: string, edits: EditSpec[]): string[] {
-	if (!existsSync(resolvedPath)) return [`Missing file: ${resolvedPath} does not exist.`];
-	const content = readFileSync(resolvedPath, "utf8");
+	let stats;
+	try {
+		stats = statSync(resolvedPath);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+			return [`Missing file: ${resolvedPath} does not exist.`];
+		}
+		return [];
+	}
+	if (!stats.isFile()) return [];
+	let content: string;
+	try {
+		content = readFileSync(resolvedPath, "utf8");
+	} catch {
+		return [];
+	}
 	const lines = content.split(/\r?\n/);
 	const out: string[] = [];
 	for (let i = 0; i < edits.length; i++) {

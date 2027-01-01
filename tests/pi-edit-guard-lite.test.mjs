@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -67,6 +68,41 @@ test("reports missing file with resolved path", () => {
 	const expected = resolve(cwd, "missing/nope.txt");
 	assert.match(out.content[1].text, /Missing file/);
 	assert.ok(out.content[1].text.includes(expected));
+});
+
+test("leaves native error unchanged for a directory path", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	mkdirSync(join(cwd, "dir"));
+	const handler = setup();
+	const event = editEvent(cwd, {
+		path: "dir",
+		edits: [{ oldText: "a", newText: "b" }],
+	}, { text: "EISDIR: illegal operation on a directory" });
+
+	const out = handler(event, { cwd });
+
+	assert.equal(out, undefined);
+	assert.deepEqual(event.content, [{ type: "text", text: "EISDIR: illegal operation on a directory" }]);
+});
+
+test("leaves native error unchanged for a FIFO without blocking", {
+	skip: process.platform === "win32",
+	timeout: 1000,
+}, () => {
+	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
+	const fifo = join(cwd, "pipe");
+	const made = spawnSync("mkfifo", [fifo]);
+	assert.equal(made.status, 0);
+	const handler = setup();
+	const event = editEvent(cwd, {
+		path: "pipe",
+		edits: [{ oldText: "a", newText: "b" }],
+	}, { text: "original edit error" });
+
+	const out = handler(event, { cwd });
+
+	assert.equal(out, undefined);
+	assert.deepEqual(event.content, [{ type: "text", text: "original edit error" }]);
 });
 
 test("leaves native single-edit no-change error unchanged", () => {
