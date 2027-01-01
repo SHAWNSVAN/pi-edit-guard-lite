@@ -9,7 +9,6 @@ const NO_CHANGE_ERROR_PATTERN =
 
 interface EditSpec {
 	oldText?: unknown;
-	newText?: unknown;
 }
 
 function isNoChangeError(content: unknown[]): boolean {
@@ -85,13 +84,6 @@ function diagnose(resolvedPath: string, edits: EditSpec[]): string[] {
 	const out: string[] = [];
 	for (let i = 0; i < edits.length; i++) {
 		const oldText = typeof edits[i]?.oldText === "string" ? edits[i].oldText : "";
-		const newText = typeof edits[i]?.newText === "string" ? edits[i].newText : "";
-		const oldPresent = oldText === "" || content.includes(oldText);
-		const newPresent = newText === "" || content.includes(newText);
-		if (!oldPresent && newPresent) {
-			out.push(`edits[${i}]: already applied (the file contains the requested newText and not the oldText).`);
-			continue;
-		}
 		const needle = firstNonEmptyLine(oldText);
 		if (!needle) {
 			out.push(`edits[${i}]: no match (oldText has no non-empty line to compare).`);

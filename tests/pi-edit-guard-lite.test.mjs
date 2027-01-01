@@ -24,19 +24,19 @@ function editEvent(cwd, input, { isError = true, text = "original edit error" } 
 	};
 }
 
-test("reports already applied and preserves original error", () => {
+test("does not report already applied when newText appears elsewhere", () => {
 	const cwd = mkdtempSync(join(tmpdir(), "pi-edit-guard-lite-"));
 	writeFileSync(join(cwd, "file.txt"), "alpha\nbeta\n");
 	const handler = setup();
-	const input = { path: "file.txt", edits: [{ oldText: "alpha\ngamma", newText: "beta" }] };
+	const input = { path: "file.txt", edits: [{ oldText: "missing block zzz", newText: "beta" }] };
 	const originalInput = structuredClone(input);
 	const out = handler(editEvent(cwd, input), { cwd });
 
 	assert.equal(out.isError, true);
 	assert.equal(out.content.length, 2);
 	assert.deepEqual(out.content[0], { type: "text", text: "original edit error" });
-	assert.match(out.content[1].text, /already applied/i);
-	assert.doesNotMatch(out.content[1].text, /closest candidate/i);
+	assert.doesNotMatch(out.content[1].text, /already applied/i);
+	assert.match(out.content[1].text, /edits\[0\]: no match/);
 	assert.deepEqual(input, originalInput);
 });
 

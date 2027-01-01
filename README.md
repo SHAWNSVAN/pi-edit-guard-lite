@@ -12,13 +12,10 @@ It keeps Pi's native `edit` tool, never changes files, and never retries.
   files, retry edits, or keep undo history.
 - **Original error preserved.** The original error content stays first and
   `isError` remains `true`.
-- **Already-applied detection.** When a file contains the requested `newText`
-  and no longer contains `oldText`, the diagnostic reports the edit as already
-  applied.
-- **Closest candidate.** For each remaining edit, it compares the first
-  non-empty line of `oldText` with the file's non-empty lines and reports the
-  closest candidate and line number when similarity is at least 0.5; otherwise
-  it reports no match.
+- **Closest candidate.** For each edit, it compares the first non-empty line
+  of `oldText` with the file's non-empty lines and reports the closest
+  candidate and line number when similarity is at least 0.5; otherwise it
+  reports no match.
 - **Missing-file diagnostics.** When the resolved target does not exist, it
   reports the missing path.
 - **Regular files only.** Directories, FIFOs, and unreadable paths are skipped
@@ -62,19 +59,12 @@ original error is followed by a diagnostic block:
 
 ```text
 [pi-edit-guard-lite]
-edits[0]: already applied (the file contains the requested newText and not the oldText).
-```
-
-For a non-matching edit it reports the closest candidate, or a no-match line
-when nothing is close enough:
-
-```text
-[pi-edit-guard-lite]
 edits[0]: closest candidate at line 12: const value = 42;
 ```
 
-When the file exists, each edit in a multi-edit call is diagnosed
-independently. Successful edits are untouched.
+When nothing is close enough, it reports a no-match line instead. When the
+file exists, each edit in a multi-edit call is diagnosed independently.
+Successful edits are untouched.
 
 ## Upstream and fork changes
 
